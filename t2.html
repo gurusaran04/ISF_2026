@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>D-Scan: how it works</title>
+<style>
+:root{--bg:#eef3f4;--ink:#10252f;--mut:#51666e;--line:#c5d3d7;--btn:#10252f;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026}}
+:root[data-theme="dark"]{--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 14px 28px;min-height:100vh}
+h1{font-size:1.2rem;margin:0 0 2px;font-weight:700;letter-spacing:.2px}
+.sub{margin:0 0 14px;color:var(--mut);font-size:.9rem}
+.wrap{width:100%;max-width:960px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#0f2430;border-radius:12px;overflow:hidden;color:#e8f1f2}
+.stage .ttl{position:absolute;left:3.5%;top:5%;font-size:clamp(.95rem,2.6vw,1.6rem);font-weight:700;z-index:3}
+.stage .tag{position:absolute;right:3.5%;top:5.5%;font-size:clamp(.6rem,1.4vw,.8rem);color:#8fb0b8;z-index:3}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:2.2% 5% 3%;font-size:clamp(.78rem,2vw,1.15rem);line-height:1.4;text-align:center;background:linear-gradient(transparent,rgba(6,16,21,.85) 55%);z-index:3}
+.sc{position:absolute;inset:0;display:none}
+.sc.on{display:block}
+.sc svg{position:absolute;left:0;right:0;top:12%;width:100%;height:68%}
+svg text{font-family:inherit;fill:#e8f1f2}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:12px;cursor:pointer;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--btn)}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+button{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.p{background:var(--btn);color:var(--btnt);border-color:var(--btn);min-width:84px;font-weight:600}
+button:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+button.on{border-color:var(--btn);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chips button{padding:5px 9px;font-size:.78rem}
+.paused *{animation-play-state:paused!important}
+/* motion helpers: each scene restarts when .on is re-applied */
+.sc .f,.sc .d,.sc .fall,.sc .rise,.sc .pop{opacity:0}
+.sc.on .f{animation:fade .7s var(--d,0s) forwards}
+.sc.on .pop{animation:pop .6s var(--d,0s) both}
+.sc.on .d{opacity:1;stroke-dasharray:1;stroke-dashoffset:1;animation:draw var(--t,1.6s) var(--d,0s) ease forwards}
+.sc.on .fall{animation:fall var(--t,1.4s) var(--d,0s) ease-in forwards}
+.sc.on .rise{animation:rise 2s var(--d,0s) ease-out forwards}
+.sc.on .mv{animation:mv 1.6s var(--d,0s) ease-out both}
+.sc.on .pulse{animation:pulse 1.4s ease-in-out infinite}
+.sc.on .wd{animation:wd var(--t,2s) var(--d,0s) ease-out both}
+.rise{transform-box:fill-box;transform-origin:bottom}
+.wd{transform-box:fill-box;transform-origin:left}
+@keyframes fade{to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fall{0%{opacity:1;transform:translateY(-70px)}85%{opacity:1}100%{opacity:1;transform:translateY(var(--y,60px))}}
+@keyframes rise{from{opacity:1;transform:scaleY(0)}to{opacity:1;transform:scaleY(1)}}
+@keyframes mv{from{transform:translate(var(--dx),var(--dy))}to{transform:translate(0,0)}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes wd{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.sc .mv{transform-box:fill-box}
+</style>
+<style>body{min-height:0!important;padding-top:6px!important}h1,.sub{display:none!important}</style></head>
+<body>
+<div class="wrap">
+<h1>D-Scan: how it works</h1>
+<p class="sub">Animated walkthrough of the AI-powered portable synthetic drug screening system.</p>
+<div class="stage" id="stage">
+<div class="ttl" id="ttl"></div><div class="tag" id="tag"></div>
+
+<section class="sc" id="s0"><svg viewBox="0 0 640 280">
+<rect x="270" y="30" width="100" height="170" rx="14" fill="#16384a" stroke="#3fd0c0" stroke-width="3" class="pop" style="--d:.2s"/>
+<rect x="302" y="62" width="36" height="86" rx="6" fill="#0f2430" stroke="#f2b84b" stroke-width="3" class="pop" style="--d:.5s"/>
+<circle cx="320" cy="168" r="8" fill="#3fd0c0" class="pop pulse" style="--d:.9s"/>
+<text x="320" y="240" text-anchor="middle" font-size="40" font-weight="700" class="f" style="--d:.9s">D-Scan</text>
+<text x="320" y="268" text-anchor="middle" font-size="16" fill="#8fb0b8" class="f" style="--d:1.4s">AI-powered portable synthetic drug detection</text>
+</svg></section>
+
+<section class="sc" id="s1"><svg viewBox="0 0 640 280">
+<rect x="30" y="50" width="150" height="60" rx="10" fill="#16384a" class="f"/><text x="105" y="86" text-anchor="middle" font-size="15" class="f">Seizure in the field</text>
+<rect x="460" y="50" width="150" height="60" rx="10" fill="#16384a" class="f"/><text x="535" y="86" text-anchor="middle" font-size="15" class="f">Forensic lab</text>
+<path pathLength="1" d="M185 80 H455" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="1" fill="none" class="d" style="--t:2s;--d:.5s"/>
+<text x="320" y="68" text-anchor="middle" font-size="15" fill="#ff8c8c" class="f" style="--d:1.6s">waiting for results…</text>
+<rect x="30" y="170" width="150" height="60" rx="10" fill="#16384a" class="f" style="--d:2.4s"/><text x="105" y="206" text-anchor="middle" font-size="15" class="f" style="--d:2.4s">D-Scan reader</text>
+<path pathLength="1" d="M185 200 H455" stroke="#3fd0c0" stroke-width="4" fill="none" class="d" style="--t:.8s;--d:2.7s"/>
+<rect x="460" y="170" width="150" height="60" rx="10" fill="#1b5a56" class="f" style="--d:3.4s"/><text x="535" y="206" text-anchor="middle" font-size="15" class="f" style="--d:3.4s">Screening on the spot</text>
+</svg></section>
+
+<section class="sc" id="s2"><svg viewBox="0 0 640 280">
+<path d="M240 40 V190 Q240 230 280 230 H360 Q400 230 400 190 V40" fill="none" stroke="#8fb0b8" stroke-width="4"/>
+<rect x="244" y="110" width="152" height="118" rx="14" fill="#3fd0c0" opacity=".35" class="rise" style="--d:1.4s"/>
+<g fill="#ff6b6b"><circle cx="300" cy="20" r="5" class="fall" style="--y:150px;--d:.1s"/><circle cx="318" cy="10" r="4" class="fall" style="--y:160px;--d:.3s"/><circle cx="336" cy="20" r="5" class="fall" style="--y:150px;--d:.5s"/><circle cx="310" cy="0" r="3" class="fall" style="--y:170px;--d:.7s"/></g>
+<text x="420" y="150" font-size="16" class="f" style="--d:2s">Sample dissolved in</text><text x="420" y="172" font-size="16" class="f" style="--d:2s">buffer solution</text>
+</svg></section>
+
+<section class="sc" id="s3"><svg viewBox="0 0 640 280">
+<rect x="150" y="150" width="340" height="90" rx="16" fill="#16384a" stroke="#3fd0c0" stroke-width="3"/>
+<text x="320" y="258" text-anchor="middle" font-size="14" fill="#8fb0b8">Portable reader</text>
+<g class="mv" style="--dx:0px;--dy:-120px;--d:.2s"><rect x="290" y="30" width="60" height="150" rx="6" fill="#d6e2e4"/><rect x="302" y="48" width="36" height="46" rx="18" fill="#f2b84b"/><rect x="298" y="104" width="44" height="6" fill="#8fb0b8"/></g>
+<circle cx="320" cy="-10" r="7" fill="#ff6b6b" class="fall" style="--y:80px;--d:1.8s;--t:.9s"/>
+<text x="500" y="70" font-size="15" class="f" style="--d:1s">Disposable SPE strip</text>
+<path d="M495 76 L350 70" stroke="#8fb0b8" fill="none" class="f" style="--d:1s"/>
+<text x="500" y="100" font-size="14" fill="#8fb0b8" class="f" style="--d:2.4s">Drop reaches the sensing zone</text>
+</svg></section>
+
+<section class="sc" id="s4"><svg viewBox="0 0 640 280">
+<rect x="50" y="220" width="540" height="22" rx="4" fill="#f2b84b"/><text x="320" y="262" text-anchor="middle" font-size="14" fill="#8fb0b8">Electrode surface</text>
+<g stroke="#3fd0c0" stroke-width="5" fill="none" stroke-linecap="round">
+<path d="M130 220V180M130 180l-20-28M130 180l20-28" class="f"/><path d="M250 220V180M250 180l-20-28M250 180l20-28" class="f"/><path d="M370 220V180M370 180l-20-28M370 180l20-28" class="f"/><path d="M490 220V180M490 180l-20-28M490 180l20-28" class="f"/></g>
+<g fill="#ff6b6b"><circle cx="110" cy="138" r="10" class="mv" style="--dx:-30px;--dy:-90px;--d:.4s"/><circle cx="230" cy="138" r="10" class="mv" style="--dx:40px;--dy:-100px;--d:.9s"/><circle cx="350" cy="138" r="10" class="mv" style="--dx:-50px;--dy:-90px;--d:1.4s"/><circle cx="470" cy="138" r="10" class="mv" style="--dx:30px;--dy:-100px;--d:1.9s"/></g>
+<text x="320" y="60" text-anchor="middle" font-size="17" class="f" style="--d:2.6s">Aptamer / antibody binds the target drug molecule</text>
+<text x="320" y="86" text-anchor="middle" font-size="14" fill="#8fb0b8" class="f" style="--d:3s">Only the matching molecule sticks</text>
+</svg></section>
+
+<section class="sc" id="s5"><svg viewBox="0 0 640 280">
+<path d="M80 20V230H590" stroke="#8fb0b8" stroke-width="2" fill="none"/>
+<text x="335" y="262" text-anchor="middle" font-size="13" fill="#8fb0b8">Potential (V)</text>
+<text x="20" y="130" font-size="13" fill="#8fb0b8" transform="rotate(-90 20 130)" text-anchor="middle">Current (µA)</text>
+<path d="M255 214 C290 150 300 62 330 62 C360 62 370 150 405 214 Z" fill="#f2b84b" opacity="0" class="f" style="--d:3.2s;opacity:0"/>
+<path pathLength="1" d="M80 216 C160 215 220 213 255 205 C290 150 300 62 330 62 C360 62 370 150 405 205 C440 213 500 215 590 216" stroke="#f2b84b" stroke-width="4" fill="none" class="d" style="--t:2.6s;--d:.4s"/>
+<path d="M330 62V230" stroke="#3fd0c0" stroke-dasharray="5 4" class="f" style="--d:3s"/><path d="M80 62H330" stroke="#3fd0c0" stroke-dasharray="5 4" class="f" style="--d:3.3s"/>
+<text x="340" y="90" font-size="14" fill="#3fd0c0" class="f" style="--d:3s" >peak position</text>
+<text x="96" y="54" font-size="14" fill="#3fd0c0" class="f" style="--d:3.3s">peak current</text>
+<text x="450" y="150" font-size="14" class="f" style="--d:3.6s">area and shape</text>
+</svg></section>
+
+<section class="sc" id="s6"><svg viewBox="0 0 640 280">
+<rect x="30" y="50" width="180" height="56" rx="10" fill="#16384a" class="f"/><text x="120" y="84" text-anchor="middle" font-size="14" class="f">DPV graph structure</text>
+<rect x="30" y="170" width="180" height="56" rx="10" fill="#16384a" class="f" style="--d:.5s"/><text x="120" y="204" text-anchor="middle" font-size="14" class="f" style="--d:.5s">Drug fingerprint library</text>
+<path pathLength="1" d="M212 78 L290 130" stroke="#8fb0b8" stroke-width="3" fill="none" class="d" style="--d:.9s;--t:.8s"/>
+<path pathLength="1" d="M212 198 L290 150" stroke="#8fb0b8" stroke-width="3" fill="none" class="d" style="--d:1.2s;--t:.8s"/>
+<circle cx="340" cy="140" r="50" fill="#1b5a56" stroke="#3fd0c0" stroke-width="3" class="pop pulse" style="--d:1.6s"/>
+<text x="340" y="146" text-anchor="middle" font-size="20" font-weight="700" class="f" style="--d:1.8s">AI / ML</text>
+<path pathLength="1" d="M392 140 H450" stroke="#8fb0b8" stroke-width="3" fill="none" class="d" style="--d:2.2s;--t:.5s"/>
+<text x="530" y="112" text-anchor="middle" font-size="14" class="f" style="--d:2.4s">Drug name + confidence</text>
+<rect x="455" y="126" width="150" height="26" rx="13" fill="#24475a"/>
+<rect x="455" y="126" width="120" height="26" rx="13" fill="#3fd0c0" class="wd" style="--d:2.6s;--t:1.8s"/>
+<text x="530" y="182" text-anchor="middle" font-size="13" fill="#8fb0b8" class="f" style="--d:3s">peak, current, width, area</text><text x="530" y="200" text-anchor="middle" font-size="13" fill="#8fb0b8" class="f" style="--d:3s">matched to known drugs</text>
+</svg></section>
+
+<section class="sc" id="s7"><svg viewBox="0 0 640 280">
+<g font-size="17" font-weight="700" text-anchor="middle">
+<rect x="30" y="60" width="132" height="64" rx="12" fill="#c94b4b" class="pop" style="--d:.2s"/><text x="96" y="99" class="pop" style="--d:.2s">Positive</text>
+<rect x="178" y="60" width="132" height="64" rx="12" fill="#2f8f6b" class="pop" style="--d:.5s"/><text x="244" y="99" class="pop" style="--d:.5s">Negative</text>
+<rect x="326" y="60" width="132" height="64" rx="12" fill="#b88a1e" class="pop" style="--d:.8s"/><text x="392" y="99" class="pop" style="--d:.8s">Uncertain</text>
+<rect x="474" y="60" width="132" height="64" rx="12" fill="#4c6a78" class="pop" style="--d:1.1s"/><text x="540" y="99" class="pop" style="--d:1.1s">Unknown</text></g>
+<path pathLength="1" d="M96 128 V170 H392 M392 128 V170" stroke="#8fb0b8" stroke-width="3" fill="none" class="d" style="--d:2s;--t:1.2s"/>
+<path pathLength="1" d="M244 128 V170" stroke="#8fb0b8" stroke-width="3" fill="none" class="d" style="--d:2s;--t:.5s;opacity:0"/>
+<rect x="150" y="192" width="340" height="56" rx="12" fill="#16384a" stroke="#3fd0c0" class="f" style="--d:3.2s"/>
+<text x="320" y="226" text-anchor="middle" font-size="15" class="f" style="--d:3.2s">Positive and uncertain go to GC-MS confirmation</text>
+</svg></section>
+
+<section class="sc" id="s8"><svg viewBox="0 0 640 280">
+<rect x="110" y="20" width="420" height="220" rx="14" fill="#16384a" class="pop"/>
+<g font-size="16"><text x="140" y="62" class="f" style="--d:.5s">Timestamp</text><text x="140" y="98" class="f" style="--d:.9s">GPS location</text><text x="140" y="134" class="f" style="--d:1.3s">Test metadata</text><text x="140" y="170" class="f" style="--d:1.7s">SHA-256 hash</text></g>
+<g font-size="14" fill="#8fb0b8"><text x="300" y="62" class="f" style="--d:.7s">logged automatically</text><text x="300" y="98" class="f" style="--d:1.1s">where the test was done</text><text x="300" y="134" class="f" style="--d:1.5s">officer, sample, result</text></g>
+<text x="140" y="200" font-size="14" fill="#3fd0c0" font-family="monospace" class="f" style="--d:2.1s">a3f9 · 7c1e · … · 5d02 (illustrative)</text>
+<g class="pop" style="--d:2.6s"><rect x="470" y="140" width="40" height="32" rx="5" fill="#f2b84b"/><path d="M478 140v-10a12 12 0 0 1 24 0v10" fill="none" stroke="#f2b84b" stroke-width="5"/></g>
+<text x="320" y="268" text-anchor="middle" font-size="14" fill="#8fb0b8" class="f" style="--d:3s">Tamper-evident digital evidence record</text>
+</svg></section>
+
+<section class="sc" id="s9"><svg viewBox="0 0 640 280">
+<rect x="60" y="80" width="140" height="60" rx="10" fill="#16384a" class="f"/><text x="130" y="116" text-anchor="middle" font-size="14" class="f">Used strip</text>
+<rect x="250" y="80" width="140" height="60" rx="10" fill="#16384a" class="f" style="--d:.8s"/><text x="320" y="106" text-anchor="middle" font-size="14" class="f" style="--d:.8s">Rinse with</text><text x="320" y="126" text-anchor="middle" font-size="14" class="f" style="--d:.8s">distilled water</text>
+<rect x="440" y="80" width="140" height="60" rx="10" fill="#1b5a56" class="f" style="--d:1.6s"/><text x="510" y="116" text-anchor="middle" font-size="14" class="f" style="--d:1.6s">Ready to reuse</text>
+<path pathLength="1" d="M200 110H250M390 110H440" stroke="#3fd0c0" stroke-width="3" fill="none" class="d" style="--d:.6s;--t:1.2s"/>
+<path pathLength="1" d="M510 142 V190 H130 V142" stroke="#8fb0b8" stroke-width="3" stroke-dasharray="6 5" fill="none" class="d" style="--d:2.2s;--t:1.4s"/>
+<text x="320" y="238" text-anchor="middle" font-size="17" font-weight="700" class="f" style="--d:3.2s">Fast, traceable, objective screening in the field</text>
+</svg></section>
+
+<div class="cap" id="cap"></div>
+</div>
+<div class="bar" id="bar" title="Jump in the video"><i id="fill"></i></div>
+<div class="ctl">
+<button class="p" id="play">Pause</button><button id="re">Restart</button><div class="chips" id="chips"></div>
+</div>
+</div>
+<script>
+var S=[
+["Meet D-Scan","A portable reader that screens a suspected sample for synthetic drugs right where it is found.",5],
+["The problem","Lab-only testing delays field decisions. D-Scan gives officers a first answer on the spot.",8],
+["Prepare the sample","The suspected substance is dissolved in a buffer solution.",6],
+["Load the strip","A drop of the solution goes onto the sensing area of a disposable SPE strip in the reader.",6],
+["Recognition","The strip’s aptamer or antibody coating binds the target drug molecule.",6],
+["Signal capture","DPV turns the binding into an electrical signal. Peak position, peak current, shape and area become the drug’s fingerprint, streamed live to the laptop.",7],
+["AI analysis","The AI studies the graph structure from the DPV signal and matches it to stored drug fingerprints.",7],
+["Result","The AI names the drug or reports none found. The panel shows Positive or Negative, and graphs and values appear on the laptop. Lab confirmation still follows.",7],
+["Evidence record","Every test is saved with timestamp, GPS, metadata and a SHA-256 hash.",6],
+["Reuse and impact","Strips are cleaned with distilled water and reused, which cuts waste and cost.",7]
+];
+var i=0,el=0,playing=true,last=0,stage=document.getElementById('stage'),tot=0;
+S.forEach(function(s){tot+=s[2]});
+var chips=document.getElementById('chips');
+S.forEach(function(s,k){var b=document.createElement('button');b.textContent=k+1;b.title=s[0];b.onclick=function(){go(k)};chips.appendChild(b)});
+function go(k){
+ i=k;el=0;
+ for(var j=0;j<S.length;j++){var e=document.getElementById('s'+j);e.classList.remove('on')}
+ void stage.offsetWidth;
+ document.getElementById('s'+k).classList.add('on');
+ document.getElementById('ttl').textContent=S[k][0];
+ document.getElementById('tag').textContent=(k+1)+' / '+S.length;
+ document.getElementById('cap').textContent=S[k][1];
+ [].forEach.call(chips.children,function(c,n){c.classList.toggle('on',n===k)});
+}
+function tick(t){
+ var dt=Math.min((t-last)/1000,.1);last=t;
+ if(playing){el+=dt;if(el>=S[i][2]){if(i<S.length-1)go(i+1);else{playing=false;sync()}}}
+ var done=0;for(var j=0;j<i;j++)done+=S[j][2];
+ document.getElementById('fill').style.width=Math.min(100,(done+el)/tot*100)+'%';
+ requestAnimationFrame(tick);
+}
+function sync(){stage.classList.toggle('paused',!playing);document.getElementById('play').textContent=playing?'Pause':(i===S.length-1&&el>=S[i][2]?'Replay':'Play')}
+document.getElementById('play').onclick=function(){
+ if(!playing&&i===S.length-1&&el>=S[i][2])go(0);
+ playing=!playing;sync();
+};
+document.getElementById('re').onclick=function(){go(0);playing=true;sync()};
+document.getElementById('bar').onclick=function(e){
+ var r=this.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*tot,a=0;
+ for(var j=0;j<S.length;j++){a+=S[j][2];if(x<a){go(j);return}}
+};
+document.addEventListener('keydown',function(e){
+ if(e.code==='Space'){e.preventDefault();document.getElementById('play').click()}
+ if(e.code==='ArrowRight'&&i<S.length-1)go(i+1);
+ if(e.code==='ArrowLeft'&&i>0)go(i-1);
+});
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;
+go(0);sync();requestAnimationFrame(function(t){last=t;tick(t)});
+</script>
+<script>(function(){function s(){parent.postMessage({dscanH:document.documentElement.scrollHeight},'*')}addEventListener('load',s);addEventListener('resize',s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body)})()</script></body>
+</html>
