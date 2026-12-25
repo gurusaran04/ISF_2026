@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>D-Scan product videos</title>
+<meta name="claude:search" content="Video player for the D-Scan portable drug detection reader. Choose between a 3D animation of how the device is assembled and works, or a 2D animated explainer of the test steps. Dark lab look.">
+<style>
+:root{--bg:#eef3f4;--ink:#10252f;--mut:#51666e;--line:#c5d3d7;--btn:#10252f;--btnt:#fff;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026;--card:#10222a}}
+:root[data-theme="dark"]{--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026;--card:#10222a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;display:flex;justify-content:center;padding:22px 14px 30px}
+.wrap{width:100%;max-width:1000px}h1{font-size:1.35rem;margin:0}.sub{margin:3px 0 16px;color:var(--mut);font-size:.92rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tab{text-align:left;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.tab b{display:block;font-size:1rem}.tab span{font-size:.82rem;color:var(--mut)}
+.tab[aria-selected="true"]{border-color:var(--btn);box-shadow:0 0 0 3px rgba(63,208,192,.25)}
+.tab:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+iframe{width:100%;height:760px;border:0;display:block;background:transparent}
+@media(max-width:640px){.tabs{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>D-Scan product videos</h1>
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" id="t3" aria-selected="true"><b>3D assembly and working</b><span>See each part named as it is assembled, then a full test with the laptop view and AI result.</span></button>
+<button class="tab" role="tab" id="t2" aria-selected="false"><b>Animated Content Explanation</b><span>A quick step-by-step walkthrough from sample to result and evidence record.</span></button>
+</div>
+<iframe id="fr" title="D-Scan video" allow="fullscreen"></iframe></div>
+<script>
+var fr=document.getElementById('fr');
+function pick(id){['t3','t2'].forEach(function(k){document.getElementById(k).setAttribute('aria-selected',k===id)});fr.src=id+'.html'}
+document.getElementById('t3').onclick=function(){pick('t3')};
+document.getElementById('t2').onclick=function(){pick('t2')};
+addEventListener('message',function(e){if(e.source===fr.contentWindow&&e.data&&e.data.dscanH)fr.style.height=e.data.dscanH+'px'});
+pick('t3');
+</script></body></html>
