@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>D-Scan 3D: assembly and working</title>
+<style>
+:root{--bg:#eef3f4;--ink:#10252f;--mut:#51666e;--line:#c5d3d7;--btn:#10252f;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026}}
+:root[data-theme="dark"]{--bg:#0b161b;--ink:#e6f0f2;--mut:#93a8af;--line:#24383f;--btn:#3fd0c0;--btnt:#082026}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;display:flex;justify-content:center;padding:20px 14px 28px}
+.wrap{width:100%;max-width:980px}
+h1{font-size:1.2rem;margin:0 0 2px}.sub{margin:0 0 14px;color:var(--mut);font-size:.9rem}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#0f2430;border-radius:12px;overflow:hidden;color:#e8f1f2;touch-action:pan-y}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.ttl{position:absolute;left:3%;top:4.5%;font-size:clamp(.95rem,2.5vw,1.55rem);font-weight:700;pointer-events:none}
+.hud{position:absolute;right:3%;top:5%;font-size:clamp(.6rem,1.35vw,.82rem);line-height:1.7;color:#8fb0b8;transition:opacity .5s;pointer-events:none}
+.hud div.d{color:#3fd0c0}.hud div.d:before{content:"\2713  "}.hud div:not(.d):before{content:"\25CB  "}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:3% 5% 2.6%;font-size:clamp(.78rem,1.9vw,1.1rem);line-height:1.4;text-align:center;background:linear-gradient(transparent,rgba(6,16,21,.88) 55%);pointer-events:none}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px}
+button{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.p{background:var(--btn);color:var(--btnt);border-color:var(--btn);min-width:84px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+input[type=range]{flex:1;accent-color:var(--btn)}
+.tm{font-size:.8rem;color:var(--mut);min-width:68px;text-align:right}
+.note{color:var(--mut);font-size:.8rem;margin-top:8px}
+
+.stage{background:radial-gradient(ellipse at 50% 38%,#1f4a5e 0%,#0f2430 55%,#07121a 100%)}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5))}
+.hud{display:none}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;font-size:clamp(.58rem,1.3vw,.8rem);font-weight:600;white-space:nowrap;padding:.25em .75em;border-radius:99px;background:rgba(10,34,54,.85);border:1px solid #3fd0c0;color:#e8f1f2;opacity:0;transition:opacity .35s,border-color .3s}
+.lbl b{color:#f2b84b;margin-right:.4em}.lbl.act{border-color:#f2b84b;background:rgba(48,34,8,.92)}
+.intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;transition:opacity .7s;background:rgba(7,18,26,.72)}
+.intro h2{font-size:clamp(1.5rem,5.5vw,3.2rem);margin:0;letter-spacing:.5px}.intro p{color:#8fb0b8;margin:.4em 0 0;font-size:clamp(.8rem,2vw,1.1rem)}
+.parts{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:12px}
+.pc{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:.74rem;line-height:1.3;color:var(--mut);transition:all .3s;min-height:84px}
+.pc b{display:block;color:var(--ink);font-size:.8rem;margin-bottom:3px}
+.pc i{font-style:normal;display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--line);color:var(--ink);font-size:.7rem;margin-bottom:5px}
+.pc.on{border-color:#f2b84b;box-shadow:0 0 0 2px rgba(242,184,75,.35);color:var(--ink)}
+.pc.dn{border-color:#3fd0c0}.pc.dn i{background:#3fd0c0;color:#082026}
+@media(max-width:760px){.parts{grid-template-columns:repeat(2,1fr)}}
+</style>
+<style>body{min-height:0!important;padding-top:6px!important}h1,.sub{display:none!important}</style></head>
+<body>
+<div class="wrap">
+<h1>D-Scan 3D: assembly and working</h1>
+<p class="sub">How the portable reader is put together, and how a test runs from strip to result.</p>
+<div class="stage" id="stage"><canvas id="gl"></canvas><div class="vig"></div><div id="lbls"></div><div class="ttl" id="ttl"></div><div class="hud" id="hud"></div><div class="cap" id="cap"></div><div class="intro" id="intro"><h2>D-Scan</h2><p>Portable drug detection: how it is built and how it works</p></div></div><div class="parts" id="parts"></div>
+<div class="ctl"><button class="p" id="play">Pause</button><button id="re">Restart</button><button id="sc2">Sample: drug found</button><input type="range" id="sk" min="0" max="6300" value="0" aria-label="Seek"><span class="tm" id="tm"></span></div>
+<div class="note">Drag the model to rotate it. Space pauses and plays.</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+var T=63,t=0,playing=true,last=0;
+var CAP=[[0,"Exploded view","D-Scan is built from a few simple parts. Watch them go together."],
+[3,"1. Enclosure tray","A rugged tray forms the base of the reader."],
+[6,"2. Battery","A rechargeable battery goes in first so the reader works in the field."],
+[9,"3. Main board","The board carries the DPV measuring electronics and the processor that runs the AI model."],
+[12,"4. Front housing","The front housing closes the tray and holds the display."],
+[15,"5. Display panel","A simple display panel, with no touch and no keypad, shows the status and the result."],
+[18,"6. Strip port and power button","The port takes the disposable SPE strip. The button switches the reader on."],
+[21,"7. Side rails","Metal side rails protect the edges and finish the build."],
+[24,"Assembled","The D-Scan portable drug detection reader is ready."],
+[27.5,"Working: connect to the laptop","Power on. The reader links to the laptop, where all graphs and values are shown."],
+[30,"Insert the strip","A disposable SPE strip with an aptamer or antibody coating slides into the port."],
+[35,"Add the sample","A drop of the sample, dissolved in buffer solution, goes onto the sensing zone."],
+[39,"DPV measurement","DPV reads the signal from the binding event. The curve and values stream live to the laptop."],
+[45,"AI analysis","The AI studies the graph structure (peak position, current, width, area) and matches it to stored drug fingerprints."],
+[50,"Result","The AI names the drug with a confidence score, or reports that no drug was found. The panel shows Positive or Negative."],
+[55,"Evidence saved","The test is stored with timestamp, GPS, metadata and a SHA-256 hash."],
+[59,"Next step","Positive and uncertain samples go to GC-MS confirmation. Strips are rinsed with distilled water and reused."]];
+var NAMES=["Enclosure tray","Battery","Main board","Front housing","Display panel","Strip port and button","Side rails"];
+var STARTS=[3,6.2,9.2,12.2,15.2,18.2,21.2];
+var stage=document.getElementById('stage'),cv=document.getElementById('gl');
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+var sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,16/9,.1,100);
+sc.add(new THREE.AmbientLight(0xffffff,.75));
+var dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(4,6,8);dl.castShadow=true;dl.shadow.mapSize.set(1024,1024);var sh=dl.shadow.camera;sh.left=-7;sh.right=7;sh.top=7;sh.bottom=-7;sh.far=30;sc.add(dl);sc.add(new THREE.HemisphereLight(0xbfe9ff,0x0a1a24,.35));
+var rl=new THREE.PointLight(0x3fd0c0,.6,30);rl.position.set(-6,2,-4);sc.add(rl);
+var floor=new THREE.Mesh(new THREE.CircleGeometry(5.5,64),new THREE.MeshStandardMaterial({color:0x16384a,roughness:.85}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.8;floor.receiveShadow=true;sc.add(floor);[1.6,2.8,4,5.3].forEach(function(r,k){var rg=new THREE.Mesh(new THREE.RingGeometry(r,r+.025,96),new THREE.MeshBasicMaterial({color:0x3fd0c0,transparent:true,opacity:.5-k*.08,side:THREE.DoubleSide}));rg.rotation.x=-Math.PI/2;rg.position.y=-1.79;sc.add(rg)});
+var dev=new THREE.Group();sc.add(dev);
+function M(c,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.1},o||{}))}
+function B(w,h,d,m,x,y,z,p){var s=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);s.castShadow=true;s.position.set(x,y,z);p.add(s);return s}
+function part(off,mats){var g=new THREE.Group();dev.add(g);return{g:g,off:off,hl:mats}}
+var mTray=M(0x2a2f35),mBat=M(0x2b6cb0),mPcb=M(0x1f7a4d),mBez=M(0x1c2024,{roughness:.4}),mRail=M(0xc9d0d5,{metalness:.45,roughness:.3}),mPort=M(0x0c0e10);
+var P=[];
+var p0=part(new THREE.Vector3(),[mTray]);P.push(p0);
+B(2.9,3.5,.08,mTray,0,0,-.96,p0.g);B(2.9,.08,.9,mTray,0,1.71,-.55,p0.g);B(2.9,.08,.9,mTray,0,-1.71,-.55,p0.g);B(.08,3.5,.9,mTray,1.41,0,-.55,p0.g);B(.08,3.5,.9,mTray,-1.41,0,-.55,p0.g);
+var p1=part(new THREE.Vector3(0,.3,1.4),[mBat]);P.push(p1);
+B(1.8,1.3,.28,mBat,0,-.6,-.8,p1.g);B(.5,.06,.02,M(0xffffff),0,-.6,-.65,p1.g);
+var p2=part(new THREE.Vector3(0,-.3,2.6),[mPcb]);P.push(p2);
+B(2.6,3.1,.05,mPcb,0,0,-.55,p2.g);B(.6,.6,.08,M(0x111111),-.5,.7,-.5,p2.g);B(.5,.5,.08,M(0xf2b84b,{metalness:.5}),.6,.5,-.5,p2.g);B(.4,.3,.08,M(0x111111),.5,-.5,-.5,p2.g);B(.9,.25,.2,M(0xaaaaaa,{metalness:.6}),-.25,-1.3,-.45,p2.g);
+var p3=part(new THREE.Vector3(0,.2,3.8),[mBez]);P.push(p3);
+function RB(w,h,d,r,m,x,y,z,p){var s=new THREE.Shape(),hw=w/2,hh=h/2;s.moveTo(-hw+r,-hh);s.lineTo(hw-r,-hh);s.quadraticCurveTo(hw,-hh,hw,-hh+r);s.lineTo(hw,hh-r);s.quadraticCurveTo(hw,hh,hw-r,hh);s.lineTo(-hw+r,hh);s.quadraticCurveTo(-hw,hh,-hw,hh-r);s.lineTo(-hw,-hh+r);s.quadraticCurveTo(-hw,-hh,-hw+r,-hh);var g=new THREE.ExtrudeGeometry(s,{depth:d-.06,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:3,curveSegments:8});g.translate(0,0,-(d-.06)/2);var q=new THREE.Mesh(g,m);q.castShadow=true;q.position.set(x,y,z);p.add(q);return q}
+RB(2.84,3.44,.4,.28,mBez,0,0,.1,p3.g);
+var p4=part(new THREE.Vector3(0,.5,4.9),[]);P.push(p4);
+B(2.5,2.3,.03,M(0x000000),0,.45,.315,p4.g);
+var cvs=document.createElement('canvas');cvs.width=512;cvs.height=470;var cx=cvs.getContext('2d');
+var tex=new THREE.CanvasTexture(cvs);
+var scr=new THREE.Mesh(new THREE.PlaneGeometry(2.35,2.16),new THREE.MeshBasicMaterial({map:tex}));scr.position.set(0,.45,.335);p4.g.add(scr);
+var lc=document.createElement('canvas');lc.width=512;lc.height=64;var lx=lc.getContext('2d');lx.fillStyle='#1c2024';lx.fillRect(0,0,512,64);lx.fillStyle='#fff';lx.textAlign='center';lx.font='bold 30px Arial';lx.fillText('D-Scan',256,34);lx.font='13px Arial';lx.fillStyle='#9aa7ad';lx.fillText('PORTABLE DRUG DETECTION SYSTEM',256,56);
+var lab=new THREE.Mesh(new THREE.PlaneGeometry(2,.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(lc)}));lab.position.set(0,-.82,.302);p4.g.add(lab);
+var p5=part(new THREE.Vector3(0,-.5,5.5),[mPort]);P.push(p5);
+B(1,.2,.5,mPort,-.25,-1.3,.55,p5.g);
+var btn=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.06,32),M(0x15181b));btn.rotation.x=Math.PI/2;btn.position.set(1,-1.3,.33);p5.g.add(btn);
+var ringM=M(0x2f7bff,{emissive:0x2f7bff,emissiveIntensity:.5});
+var ring=new THREE.Mesh(new THREE.TorusGeometry(.21,.03,12,40),ringM);ring.position.set(1,-1.3,.33);p5.g.add(ring);
+var p6=part(new THREE.Vector3(-3.4,0,0),[mRail]),p7=part(new THREE.Vector3(3.4,0,0),[mRail]);P.push(p6,p7);
+B(.12,3.5,1.1,mRail,-1.51,0,-.1,p6.g);B(.12,3.5,1.1,mRail,1.51,0,-.1,p7.g);
+B(.03,3.2,.35,M(0xff7a1a,{emissive:0xff5a00,emissiveIntensity:.5}),1.585,0,.15,p7.g);
+var strip=new THREE.Group();dev.add(strip);
+B(.5,.05,1.9,M(0xf4f6f7),0,0,0,strip);B(.5,.052,.3,M(0xd4a63a,{metalness:.6}),0,0,-.8,strip);B(.2,.06,.2,M(0x111111),0,0,.05,strip);
+var elM=M(0x111111,{emissive:0xf2b84b,emissiveIntensity:0});
+[-.12,0,.12].forEach(function(x){B(.06,.06,.45,elM,x,0,.55,strip)});
+strip.position.set(-.25,-1.3,3.2);
+var drop=new THREE.Mesh(new THREE.SphereGeometry(.09,16,16),M(0x7fd4ff,{emissive:0x1b6f9a,emissiveIntensity:.5}));drop.position.set(-.25,.6,1.5);dev.add(drop);
+var lcv=document.createElement('canvas');lcv.width=800;lcv.height=500;var lx2=lcv.getContext('2d');var ltex=new THREE.CanvasTexture(lcv);
+var lap=new THREE.Group();lap.position.set(2.9,-1.76,0);lap.rotation.y=-.4;sc.add(lap);
+B(3.2,.08,2.1,mRail,0,.04,0,lap);B(2.7,.01,1.3,M(0x15181b),0,.09,.2,lap);
+var lid=new THREE.Group();lid.position.set(0,.08,-1.0);lid.rotation.x=-.22;lap.add(lid);
+B(3.2,2.1,.06,M(0x1c2024),0,1.05,0,lid);
+var lpl=new THREE.Mesh(new THREE.PlaneGeometry(3,1.88),new THREE.MeshBasicMaterial({map:ltex}));lpl.position.set(0,1.05,.035);lid.add(lpl);
+var curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.5,-1.7,.2),new THREE.Vector3(.2,-1.74,1.2),new THREE.Vector3(1.0,-1.74,1.2),new THREE.Vector3(1.6,-1.7,.5)]);
+var cab=new THREE.Mesh(new THREE.TubeGeometry(curve,30,.03,6,false),M(0x3fd0c0,{emissive:0x1b6f68,emissiveIntensity:.6}));sc.add(cab);
+var pk=[];for(var q=0;q<6;q++){var s=new THREE.Mesh(new THREE.SphereGeometry(.07,10,10),new THREE.MeshBasicMaterial({color:0xf2b84b}));sc.add(s);pk.push(s)}
+var scen=0;
+document.getElementById('sc2').onclick=function(){scen=1-scen;this.textContent=scen?'Sample: no drug':'Sample: drug found';if(t>=39)t=39;playing=true;lab2()};
+function yv(u){return scen?12*Math.exp(-Math.pow((u-.5)/.15,2))+8:190*Math.exp(-Math.pow((u-.55)/.1,2))+30}
+function cl01(x){return Math.max(0,Math.min(1,x))}
+function drawScr(t){var W=512,H=470,c=cx;c.fillStyle='#0a2236';c.fillRect(0,0,W,H);
+ c.fillStyle='#fff';c.font='bold 34px Arial';c.textAlign='left';c.fillText('D-Scan',24,50);
+ if(t>=27.5){c.font='16px Arial';c.textAlign='right';c.fillStyle='#4fd08f';c.fillText('Linked to laptop',W-24,46)}
+ c.textAlign='center';var st='Standby',col='#5b7a88',sub='',spin=false;
+ if(t>=27.5){st='Ready';col='#3fd0c0';sub='Insert a strip'}
+ if(t>=30){st='Strip in';sub='Add the sample'}
+ if(t>=37.5){st='Sample on';sub='Starting measurement'}
+ if(t>=39){st='Measuring';col='#f2b84b';sub='Values on laptop';spin=true}
+ if(t>=45){st='Analysing';col='#8fd0ff';sub='Values on laptop'}
+ if(t>=50){spin=false;st=scen?'NEGATIVE':'POSITIVE';col=scen?'#4fd08f':'#ff6b6b';sub=scen?'No drug detected':'Drug detected: see laptop'}
+ if(t>=55&&t<59){st='Saved';col='#3fd0c0';sub='SHA-256 record stored'}
+ if(t>=59){st=scen?'NEGATIVE':'POSITIVE';col=scen?'#4fd08f':'#ff6b6b';sub=scen?'No drug detected':'Drug detected: see laptop'}
+ c.strokeStyle=col;c.lineWidth=12;c.beginPath();if(spin)c.arc(256,225,95,t*4,t*4+2);else c.arc(256,225,95,0,7);c.stroke();
+ c.fillStyle='#fff';c.font='bold 34px Arial';c.fillText(st,256,238);c.font='22px Arial';c.fillStyle=col;c.fillText(sub,256,365);
+ c.font='15px Arial';c.fillStyle='#6f8c98';c.fillText('Display only. Graphs and values are on the laptop.',256,440);tex.needsUpdate=true}
+function drawLap(t){var c=lx2,W=800;c.fillStyle='#0d1b24';c.fillRect(0,0,W,500);
+ c.fillStyle='#16384a';c.fillRect(0,0,W,44);c.fillStyle='#fff';c.font='bold 22px Arial';c.textAlign='left';c.fillText('D-Scan Analyzer',20,30);
+ c.font='16px Arial';c.textAlign='right';c.fillStyle=t>=27.5?'#4fd08f':'#7a8b92';c.fillText(t>=27.5?'Device connected':'Waiting for device',W-20,29);
+ c.fillStyle='#0a1620';c.fillRect(20,60,480,270);c.strokeStyle='#3b5663';c.lineWidth=2;c.beginPath();c.moveTo(60,80);c.lineTo(60,300);c.lineTo(485,300);c.stroke();
+ c.fillStyle='#8fb0b8';c.font='13px Arial';c.textAlign='center';c.fillText('Potential (V)',272,322);c.textAlign='left';c.fillText('Current',24,78);
+ var p=t<39?0:cl01((t-39)/5),X=function(u){return 60+u*420},Y=function(u){return 300-yv(u)};
+ if(t<39){c.fillStyle='#5b7a88';c.font='18px Arial';c.textAlign='center';c.fillText(t<30?'Waiting for strip':'Strip in, waiting for measurement',272,190)}
+ var f=cl01((t-45)/3);
+ if(f>0&&!scen){c.fillStyle='rgba(63,208,192,'+.28*f+')';c.beginPath();c.moveTo(X(.4),300);for(var k=40;k<=70;k++)c.lineTo(X(k/100),Y(k/100));c.lineTo(X(.7),300);c.fill()}
+ c.strokeStyle='#f2b84b';c.lineWidth=3;c.beginPath();for(var k=0;k<=p*100;k++){k?c.lineTo(X(k/100),Y(k/100)):c.moveTo(X(0),Y(0))}c.stroke();
+ if(f>0){c.strokeStyle='#8fd0ff';c.setLineDash([6,5]);c.lineWidth=1.5;c.beginPath();c.moveTo(60,Y(0));c.lineTo(485,Y(0));c.stroke();
+  if(!scen){c.beginPath();c.moveTo(X(.55),Y(.55));c.lineTo(X(.55),300);c.stroke();c.setLineDash([]);c.fillStyle='#ff6b6b';c.beginPath();c.arc(X(.55),Y(.55),7,0,7);c.fill();c.fillStyle='#fff';c.font='14px Arial';c.textAlign='left';c.fillText('peak position and current',X(.55)+14,Y(.55)+4);c.strokeStyle='#3fd0c0';c.lineWidth=3;c.beginPath();c.moveTo(X(.467),Y(.55)+95);c.lineTo(X(.633),Y(.55)+95);c.stroke();c.fillStyle='#3fd0c0';c.fillText('width',X(.64),Y(.55)+99);c.fillText('area',X(.4),282)}
+  else{c.setLineDash([]);c.fillStyle='#fff';c.font='14px Arial';c.textAlign='center';c.fillText('no peak above baseline',272,150)}c.setLineDash([])}
+ c.fillStyle='#0a1620';c.fillRect(520,60,260,270);c.fillStyle='#fff';c.font='bold 17px Arial';c.textAlign='left';c.fillText('Measured values',536,88);
+ var nm=['Peak potential','Peak current','Peak width','Area'],vl=scen?['none','0.4 \u00b5A','none','0.1 a.u.']:[(.52*p).toFixed(2)+' V',(38.4*p).toFixed(1)+' \u00b5A',(.17*p).toFixed(2)+' V',(2.7*p).toFixed(1)+' a.u.'];
+ for(var r=0;r<4;r++){c.font='14px Arial';c.fillStyle='#8fb0b8';c.fillText(nm[r],536,125+r*52);c.font='bold 22px Arial';c.fillStyle=p>0?'#f2b84b':'#3b5663';c.fillText(p>0?vl[r]:'--',536,150+r*52)}
+ c.fillStyle='#0a1620';c.fillRect(20,344,760,132);c.fillStyle='#fff';c.font='bold 16px Arial';c.fillText('AI fingerprint match (example library)',36,368);
+ var dn=['Methamphetamine','MDMA','Ketamine','Fentanyl'],dv=scen?[6,5,4,3]:[94,21,14,9];
+ for(var d=0;d<4;d++){c.font='14px Arial';c.fillStyle='#cfe3ea';c.fillText(dn[d],36,396+d*24);c.fillStyle='#24475a';c.fillRect(176,384+d*24,230,14);c.fillStyle=(!scen&&d===0)?'#ff6b6b':'#3fd0c0';var w=230*dv[d]/100*cl01((t-45)/4);c.fillRect(176,384+d*24,w,14);if(t>=45){c.fillStyle='#fff';c.fillText(Math.round(dv[d]*cl01((t-45)/4))+'%',414,396+d*24)}}
+ var rs=t>=50,col=scen?'#2f8f6b':'#c94b4b';c.fillStyle=rs?col:'#16384a';c.fillRect(480,356,282,108);c.fillStyle='#fff';c.textAlign='center';
+ if(rs){c.font='bold 20px Arial';c.fillText(scen?'NO DRUG DETECTED':'DRUG DETECTED',621,392);c.font='bold 18px Arial';c.fillText(scen?'No fingerprint matched':'Methamphetamine (example)',621,422);c.font='14px Arial';c.fillText(scen?'Negative screen':'94% confidence. Send for GC-MS.',621,448)}
+ else{c.font='16px Arial';c.fillStyle='#8fb0b8';c.fillText(t>=45?'Analysing graph structure...':'Result appears here',621,414)}
+ if(t>=55){c.textAlign='left';c.fillStyle='#4fd08f';c.font='13px Arial';c.fillText('\u2713 Record saved: timestamp, GPS, SHA-256 hash',20,492)}
+ ltex.needsUpdate=true}
+var hud=document.getElementById('hud');
+var DESC=["Rugged base that holds every part","Rechargeable power for field use","DPV electronics and AI processor","Closes the tray and frames the display","Status and result. No touch, no keypad","Takes the SPE strip. Powers the unit on","Metal rails protect the edges"];
+var AN=[[0,-1.75,-.55],[0,-1.3,-.8],[0,-1.6,-.5],[0,-1.8,.1],[0,-.72,.34],[-.25,-1.5,.55],[-1.55,-1.8,-.1]],FZ=[-.55,-.8,-.5,.1,.33,.55,-.1];
+var lbls=document.getElementById('lbls'),pcs=document.getElementById('parts'),LB=[],pin=document.getElementById('intro');
+NAMES.forEach(function(n,i){var d=document.createElement('div');d.className='lbl';d.innerHTML='<b>'+(i+1)+'</b>'+n;lbls.appendChild(d);LB.push(d);var c=document.createElement('div');c.className='pc';c.innerHTML='<i>'+(i+1)+'</i><b>'+n+'</b>'+DESC[i];pcs.appendChild(c)});
+var flash=new THREE.Mesh(new THREE.RingGeometry(.92,1,48),new THREE.MeshBasicMaterial({color:0x3fd0c0,transparent:true,opacity:0,side:THREE.DoubleSide}));dev.add(flash);
+var pa=[];for(var q2=0;q2<140;q2++)pa.push((Math.random()-.5)*14,Math.random()*7-2,(Math.random()-.5)*10);
+var pgeo=new THREE.BufferGeometry();pgeo.setAttribute('position',new THREE.Float32BufferAttribute(pa,3));
+var pts=new THREE.Points(pgeo,new THREE.PointsMaterial({color:0x7fe8dc,size:.05,transparent:true,opacity:.5}));sc.add(pts);
+function updFx(t){
+ pts.rotation.y=t*.03;pts.position.y=Math.sin(t*.4)*.15;pin.style.opacity=t<2.4?1:0;
+ sc.updateMatrixWorld(true);cam.updateMatrixWorld();
+ var W=stage.clientWidth,H=stage.clientHeight;
+ LB.forEach(function(d,i){var end=i?STARTS[i]+3.4:7,v=P[i].g.localToWorld(new THREE.Vector3(AN[i][0],AN[i][1],AN[i][2])).project(cam);
+  d.style.opacity=(t<end&&t<25)?1:0;d.classList.toggle('act',t>=3+3*i&&t<6+3*i);
+  d.style.transform='translate('+((v.x*.5+.5)*W)+'px,'+Math.min(H*.82,(-v.y*.5+.5)*H+6)+'px) translateX(-50%)'});
+ for(var i=0;i<7;i++){var s=3+3*i,c=pcs.children[i];c.classList.toggle('on',t>=s&&t<s+3);c.classList.toggle('dn',t>=s+3)}
+ var fo=0;for(var j=1;j<7;j++){var k=(t-(STARTS[j]+2.4))/.8;if(k>=0&&k<1){flash.position.set(0,0,FZ[j]);flash.scale.setScalar(1.4+2*k);flash.material.opacity=.8*(1-k);fo=1}}
+ if(!fo)flash.material.opacity=0}
+function sm(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function eo(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)}
+var ud=0,up=0,drag=false,px=0,py=0;
+cv.addEventListener('pointerdown',function(e){drag=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',function(e){if(!drag)return;ud+=(e.clientX-px)*.01;up=Math.max(-.5,Math.min(.5,up+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
+cv.addEventListener('pointerup',function(){drag=false});
+function drawScrOld(t){
+ var W=512,H=470,c=cx;c.fillStyle='#0a2236';c.fillRect(0,0,W,H);
+ c.fillStyle='#fff';c.font='bold 34px Arial';c.textAlign='left';c.fillText('D-Scan',24,50);
+ c.font='18px Arial';c.textAlign='right';c.fillStyle='#8fd0ff';c.fillText('100%',W-24,46);c.textAlign='center';
+ function ring2(y,col){c.strokeStyle=col;c.lineWidth=9;c.beginPath();c.arc(256,y,58,0,7);c.stroke();c.beginPath();c.moveTo(228,y);c.lineTo(250,y+22);c.lineTo(290,y-20);c.stroke()}
+ function title(s){c.fillStyle='#fff';c.font='bold 28px Arial';c.fillText(s,256,110)}
+ if(t<30||t>=63){
+  var nm=['New Test','Results','Settings','Sync'],cl=['#2563c9','#1f7a5d','#5b3fb0','#1d6fb8'];
+  for(var i=0;i<4;i++){var x=24+i*118;c.fillStyle=cl[i];c.fillRect(x,90,106,96);c.fillStyle='#fff';c.font='17px Arial';c.fillText(nm[i],x+53,166);c.beginPath();c.arc(x+53,128,16,0,7);c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}
+  if(t>=28.5&&t<30){c.strokeStyle='#fff';c.lineWidth=6;c.strokeRect(24,90,106,96)}
+  ring2(290,'#3fd0c0');c.fillStyle='#fff';c.font='bold 22px Arial';c.fillText('Ready',256,385);
+  c.font='18px Arial';c.fillStyle='#8fd0ff';c.fillText('Detect Today | Safer Tomorrow',256,440);
+ }else if(t<39){
+  title(t<35?'Insert strip':'Add sample');c.font='20px Arial';c.fillStyle='#8fd0ff';c.fillText(t<35?'Slide a new SPE strip into the port':'Place the drop on the sensing zone',256,170);
+  c.strokeStyle='#3fd0c0';c.lineWidth=4;c.strokeRect(176,230,160,120);
+ }else if(t<45){
+  var p=Math.min(1,(t-39)/5);title('DPV measurement');
+  c.strokeStyle='#5b7a88';c.lineWidth=2;c.beginPath();c.moveTo(50,140);c.lineTo(50,390);c.lineTo(480,390);c.stroke();
+  c.strokeStyle='#f2b84b';c.lineWidth=4;c.beginPath();
+  for(var k=0;k<=p*100;k++){var u=k/100,y=390-(40+190*Math.exp(-Math.pow((u-.55)/.1,2)))-0;var xx=50+u*430;k?c.lineTo(xx,y):c.moveTo(xx,y)}c.stroke();
+  c.fillStyle='#8fd0ff';c.font='16px Arial';c.fillText('Potential (V)',265,425);
+  if(p>.6){c.fillStyle='#3fd0c0';c.fillText('peak',286+0,128+10)}
+ }else if(t<50){
+  var q=(t-45)/3;title('AI analysis');var L=['Peak position','Peak current','Shape','Area'];
+  for(var m=0;m<4;m++){var f=Math.max(0,Math.min(1,q*1.5-m*.2));c.textAlign='left';c.fillStyle='#fff';c.font='17px Arial';c.fillText(L[m],40,175+m*45);c.fillStyle='#24475a';c.fillRect(220,160+m*45,250,18);c.fillStyle='#3fd0c0';c.fillRect(220,160+m*45,250*f,18)}
+  c.textAlign='left';c.fillStyle='#f2b84b';c.fillText('Confidence',40,375);c.fillStyle='#24475a';c.fillRect(220,360,250,18);c.fillStyle='#f2b84b';c.fillRect(220,360,250*Math.max(0,Math.min(1,(t-47)/2.5)),18);c.textAlign='center';
+ }else if(t<55||t>=59){
+  ring2(210,'#3fd0c0');c.fillStyle='#fff';c.font='bold 26px Arial';c.fillText('Sample Analyzed',256,320);c.font='20px Arial';c.fillStyle='#3fd0c0';c.fillText('Ready',256,350);
+  var rs=['Positive','Negative','Uncertain','Unknown'];c.font='15px Arial';for(var r=0;r<4;r++){c.fillStyle='#16384a';c.fillRect(24+r*118,385,106,34);c.fillStyle='#cfe3ea';c.fillText(rs[r],77+r*118,408)}
+ }else{
+  title('Evidence saved');var ln=['Timestamp','GPS location','Metadata','SHA-256 hash'];c.textAlign='left';c.font='20px Arial';
+  for(var n=0;n<4;n++){c.fillStyle='#fff';c.fillText(ln[n],90,190+n*50);if(t>55.4+n*.7){c.fillStyle='#3fd0c0';c.fillText('\u2713',390,190+n*50)}}c.textAlign='center';
+ }
+ tex.needsUpdate=true;
+}
+function render(){
+ var asm=sm((t-3)/21);
+ P.forEach(function(p,i){
+  var s=i===0?3:(i>=7?STARTS[6]:STARTS[i]),u=i===0?1:eo((t-s)/2.4);
+  p.g.position.copy(p.off).multiplyScalar(1-u);
+  var act=(i===0&&t>=3&&t<6)||(i>0&&t>=s&&t<s+2.4);
+  p.hl.forEach(function(m){m.emissive.setHex(act?0x1b6f68:0)});
+ });
+ dev.position.z=-2.6*(1-asm);dev.position.x=-2.1*sm((t-24)/3);lap.visible=t>=24;lap.scale.setScalar(.9*eo((t-24)/1.5)+.001);cab.visible=t>=27.5;pk.forEach(function(s,q){s.visible=t>=39&&t<59;s.position.copy(curve.getPoint((t*.5+q/6)%1))});
+ var yaw=t<24?-.9+.05*t:.3+.05*Math.sin((t-24)*.5);
+ if(!drag)ud*=.95;
+ dev.rotation.y=yaw+ud;dev.rotation.x=.18+up;
+ var dist=12-2.2*sm((t-18)/6),cxp=.4*sm((t-24)/3);
+ cam.position.set(cxp,.4+.08*Math.sin(t*.7),dist);cam.lookAt(cxp,-.2*sm((t-24)/3),0);
+ var zs=t<30?3.2:3.2-1.95*(t<34.5?sm((t-30)/4.5):1);
+ strip.position.z=zs;strip.visible=t>=29.5;
+ var dt=t-35;drop.visible=t>=35;
+ if(t>=35){var dy=dt<2.2?.6+(-1.26-.6)*Math.pow(dt/2.2,2):-1.26;drop.position.y=dy;drop.scale.set(1,dt<2.2?1:.3,1)+0;drop.scale.set(dt<2.2?1:1.8,dt<2.2?1:.3,dt<2.2?1:1.8)}
+ elM.emissiveIntensity=(t>=39&&t<45)?.5+.5*Math.sin(t*8):0;
+ ringM.emissiveIntensity=(t>=27.5&&t<29)?1.5:.5;
+ var cap=CAP[0];for(var i=0;i<CAP.length;i++)if(t>=CAP[i][0])cap=CAP[i];
+ document.getElementById('ttl').textContent=cap[1];document.getElementById('cap').textContent=cap[2];
+ var h='';NAMES.forEach(function(n,i){h+='<div'+(t>=(i?STARTS[i]+1.6:5.5)?' class="d"':'')+'>'+n+'</div>'});
+ if(hud.dataset.h!==h){hud.innerHTML=h;hud.dataset.h=h}
+ hud.style.opacity=t<25?1:0;
+ updFx(t);drawScr(t);drawLap(t);R.render(sc,cam);
+ document.getElementById('sk').value=t*100;
+ document.getElementById('tm').textContent=Math.floor(t)+' / '+T+' s';
+}
+function fit(){var w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(fit).observe(stage);fit();
+var pb=document.getElementById('play');
+function lab2(){pb.textContent=playing?'Pause':(t>=T?'Replay':'Play')}
+pb.onclick=function(){if(!playing&&t>=T)t=0;playing=!playing;lab2()};
+document.getElementById('re').onclick=function(){t=0;playing=true;lab2()};
+document.getElementById('sk').oninput=function(){t=this.value/100};
+document.addEventListener('keydown',function(e){if(e.code==='Space'){e.preventDefault();pb.click()}});
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;lab2();
+function loop(n){var d=Math.min((n-last)/1000,.1);last=n;if(playing){t+=d;if(t>=T){t=T;playing=false;lab2()}}render();requestAnimationFrame(loop)}
+requestAnimationFrame(function(n){last=n;loop(n)});
+</script>
+<script>(function(){function s(){parent.postMessage({dscanH:document.documentElement.scrollHeight},'*')}addEventListener('load',s);addEventListener('resize',s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.body)})()</script></body>
+</html>
